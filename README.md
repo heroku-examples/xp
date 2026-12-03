@@ -1,4 +1,4 @@
-# Review App Experiments (XP)
+# Heroku Experiments (XP)
 
 XP is an unofficial, experimental CLI plugin and buildpack that routes your staging app's traffic to review apps, so you can test many branches at once on a single staging URL.
 
@@ -141,16 +141,17 @@ Your review app keeps its own URL and [automatic deploys](https://devcenter.hero
 - Routing changes require a restart to take effect
 - Stats reset on dyno restart
 
+## Known Issues
+
+- bash and jq are required (included in Heroku's stacks)
+- slugs include load balancer binary in promotions but will only activated if `HEROKU_XP` present
+
 ## Requirements
 
-- Heroku CLI
+- Heroku CLI >= 11.10.0
 - Node.js >= 18.0.0 (for plugin development)
 - A staging app in a pipeline with review apps enabled
-- Git repository
 
-## Security
-
-For security vulnerabilities, email **security@heroku.com**. Do not open public GitHub issues.
 
 ## License
 

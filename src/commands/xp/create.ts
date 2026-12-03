@@ -81,12 +81,20 @@ export default class Create extends Command {
 
     try {
       let {weight, traffic, methods} = flags
+
+      validateRoutingFlags(branch, flags)
+
+      // Resolve (and if needed create) the review app before asking about routing defaults.
+      const parentAppData = await getApp(this.heroku, parentApp)
+      const experimentAppName = await this.resolveReviewApp(parentApp, parentAppData.id, branch, flags['create-review-app'])
+      cli.action.stop('')
+
       const hasRoutingConfig = weight !== undefined || flags.path || flags.query || flags.header || flags.methods || traffic !== undefined
 
       if (!hasRoutingConfig) {
         this.log('')
         this.log('Default experiment rules:')
-        this.log('  method: GET')
+        this.log('  methods: GET')
         this.log('  weight: 10')
         this.log('  traffic: mirror')
         this.log('')
@@ -106,14 +114,11 @@ export default class Create extends Command {
 
         weight = 10
         traffic = 'mirror'
-        methods = ['GET']
+        methods = 'GET'
       }
 
       cli.action.start('Creating experiment')
 
-      validateRoutingFlags(branch, flags)
-
-      const parentAppData = await getApp(this.heroku, parentApp)
       await this.ensureXpBuildpack(parentApp)
 
       const experimentsConfig = await readExperimentsConfig(this.heroku, parentApp)
@@ -127,7 +132,6 @@ export default class Create extends Command {
         throw new Error(`${parentApp} already has the maximum of ${MAX_EXPERIMENTS} experiments`)
       }
 
-      const experimentAppName = await this.resolveReviewApp(parentApp, parentAppData.id, branch, flags['create-review-app'])
       const experimentApp = await getApp(this.heroku, experimentAppName)
 
       if (!isUpdate) {
