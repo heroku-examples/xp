@@ -40,17 +40,16 @@ Give each branch its own routing key and pass `--traffic live` so the review app
 heroku xp:create -a my-app-staging -b agent-a-search \
   --header x-xp=agent-a --traffic live
 
+curl -H "x-xp: agent-a" https://my-app-staging.herokuapp.com
+
 # Reached with a query parameter
 heroku xp:create -a my-app-staging -b agent-b-billing \
   --query xp=agent-b --traffic live
+
+curl "https://my-app-staging.herokuapp.com?xp=agent-b"
 ```
 
-Requests without a routing key are served by staging as usual:
-
-```bash
-curl -H "x-xp: agent-a" https://my-app-staging.herokuapp.com/search
-curl "https://my-app-staging.herokuapp.com/billing?xp=agent-b"
-```
+Requests without a routing key are served by staging as usual.
 
 ### Mirror First, Then Serve
 
@@ -67,11 +66,11 @@ heroku xp:watch --app my-app-staging
 ```
 
 ```
-Traffic   Branch           Avg ms  2xx  3xx  4xx  5xx
-✓ live    main             212     97%  0%   2%   1%
-✓ live    agent-a-search   187     99%  0%   1%   0%
-✓ live    agent-b-billing  240     96%  0%   3%   1%
-✓ mirror  new-checkout     198     98%  0%   2%   0%
+ Traffic        Branch              Avg ms    2xx     3xx     4xx     5xx     
+ ────────────── ─────────────────── ───────── ─────── ─────── ─────── ─────── 
+ ✓ live         agent-a-search      442       100%    0       0       0       
+ ✓ live         agent-b-billing     439       100%    0       0       0       
+ - baseline                         427       100%    0       0       0       
 ```
 
 ### Clean Up
