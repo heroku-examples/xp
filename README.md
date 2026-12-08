@@ -23,7 +23,7 @@ heroku plugins:install https://github.com/heroku-examples/xp
 
 ### Create a Review App Experiment
 
-Run `xp:create` against your staging app with a branch name. XP looks up that branch's review app in your pipeline. If there isn't one, it offers to run `heroku reviewapps:create` for you (after you confirm, or without asking with `--create-review-app`). XP never creates or configures apps itself.
+Run `xp:create` against your staging app with a branch name. XP looks up that branch's review app in your pipeline. If there isn't one, it offers to run `heroku reviewapps:create` for you (after you confirm, or without asking with `--create-reviewapp`). XP never creates or configures apps itself.
 
 ```bash
 heroku xp:create --app my-app-staging --branch new-checkout

@@ -64,7 +64,7 @@ export default class Create extends Command {
       char: 'm',
       description: 'HTTP methods to route, comma-separated (e.g. GET,POST)',
     }),
-    'create-review-app': flagTypes.boolean({
+    'create-reviewapp': flagTypes.boolean({
       description: 'Create the branch\'s review app without asking if it does not exist',
     }),
     traffic: flagTypes.string({
@@ -86,7 +86,7 @@ export default class Create extends Command {
 
       // Resolve (and if needed create) the review app before asking about routing defaults.
       const parentAppData = await getApp(this.heroku, parentApp)
-      const experimentAppName = await this.resolveReviewApp(parentApp, parentAppData.id, branch, flags['create-review-app'])
+      const experimentAppName = await this.resolveReviewApp(parentApp, parentAppData.id, branch, flags['create-reviewapp'])
       cli.action.stop('')
 
       const hasRoutingConfig = weight !== undefined || flags.path || flags.query || flags.header || flags.methods || traffic !== undefined
