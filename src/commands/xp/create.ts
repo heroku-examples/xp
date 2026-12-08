@@ -16,6 +16,10 @@ import {
 } from '../../utils/heroku-api'
 import {buildRule, formatRoute, validateRoutingFlags} from '../../utils/routing'
 
+// Bold yellow when the terminal supports color.
+const highlight = (text: string): string =>
+  process.stdout.isTTY && !process.env.NO_COLOR ? `\u001B[1;33m${text}\u001B[0m` : text
+
 const XP_BUILDPACK_URL = 'https://github.com/heroku-examples/xp/releases/latest/download/xp-buildpack.tgz'
 
 const MAX_EXPERIMENTS = 50
@@ -119,7 +123,7 @@ export default class Create extends Command {
 
       cli.action.start('Creating experiment')
 
-      await this.ensureXpBuildpack(parentApp)
+      const buildpackWarning = await this.ensureXpBuildpack(parentApp)
 
       const experimentsConfig = await readExperimentsConfig(this.heroku, parentApp)
       experimentsConfig.metrics_user ??= crypto.randomBytes(8).toString('hex')
@@ -177,13 +181,19 @@ export default class Create extends Command {
       this.log('')
       this.log(`heroku xp:watch --app ${parentApp}`)
       this.log('')
+
+      if (buildpackWarning) {
+        this.log(highlight('⚠️  ACTION REQUIRED'))
+        this.log(highlight(buildpackWarning))
+        this.log('')
+      }
     } catch (error: any) {
       cli.action.stop('')
       this.error(`Failed to create experiment: ${sanitizeErrorMessage(error)}`)
     }
   }
 
-  private async ensureXpBuildpack(appName: string): Promise<void> {
+  private async ensureXpBuildpack(appName: string): Promise<string | undefined> {
     try {
       const added = await ensureBuildpack(
         this.heroku,
@@ -192,12 +202,14 @@ export default class Create extends Command {
         url => url.includes('heroku-examples/xp') || url.includes('dyno-proxy-buildpack'),
       )
       if (added) {
-        this.warn(`Added the XP buildpack to ${appName}. Rebuild the app (redeploy it, or push an empty commit) for it to take effect.`)
+        return `Added the XP buildpack to ${appName}. Rebuild the app (redeploy it, or push an empty commit) for it to take effect.`
       }
+
+      return undefined
     } catch (error: any) {
       if (isCnbError(error)) {
         // CNB apps take their buildpacks from project.toml.
-        this.warn([
+        return [
           `${appName} uses Cloud Native Buildpacks, so XP will not function until the buildpack is added to its project.toml:`,
           '',
           '  # project.toml',
@@ -205,8 +217,7 @@ export default class Create extends Command {
           '  uri = "docker://ghcr.io/heroku-examples/xp"',
           '',
           'Redeploy after modifying project.toml.',
-        ].join('\n'))
-        return
+        ].join('\n')
       }
 
       throw new Error(`Failed to configure buildpacks: ${sanitizeErrorMessage(error)}`)

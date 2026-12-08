@@ -184,7 +184,7 @@ export default class Watch extends Command {
         total4xx: pct(metrics.total4xx),
         total5xx: pct(metrics.total5xx),
       }
-    } catch (error: any) {
+    } catch {
       return {
         experiment: appName,
         branch: '',
@@ -248,7 +248,7 @@ export default class Watch extends Command {
         total4xx: pct(metrics.total4xx),
         total5xx: pct(metrics.total5xx),
       }
-    } catch (error: any) {
+    } catch {
       const {routeID, branch, active, rules} = exp
       const isMirror = rules && rules.length > 0 && rules[0].traffic === 'mirror'
       const mode = isMirror ? 'mirror' : 'live'

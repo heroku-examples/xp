@@ -21,7 +21,7 @@ describe('xp:watch', () => {
       try {
         // Create a new stub
         httpsStub = sinon.stub(https, 'get')
-      } catch (error) {
+      } catch {
         // If stubbing fails, https.get might be non-configurable
         // We'll handle this in beforeEach
       }
@@ -33,7 +33,7 @@ describe('xp:watch', () => {
     if (httpsStub && httpsStub.restore) {
       try {
         httpsStub.restore()
-      } catch (error) {
+      } catch {
         // Ignore errors during cleanup
       }
     }
