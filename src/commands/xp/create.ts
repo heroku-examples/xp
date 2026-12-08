@@ -183,7 +183,7 @@ export default class Create extends Command {
       this.log('')
 
       if (buildpackWarning) {
-        this.log(highlight('⚠️  ACTION REQUIRED'))
+        this.log(highlight('!!! ACTION REQUIRED !!!'))
         this.log(highlight(buildpackWarning))
         this.log('')
       }
