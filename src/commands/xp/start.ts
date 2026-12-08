@@ -1,5 +1,5 @@
 import {Command, flags} from '@heroku-cli/command'
-import {cli} from 'cli-ux'
+import {ux as cli} from '@oclif/core'
 import {readExperimentsConfig, writeExperimentsConfig} from '../../utils/experiments-config'
 
 export default class Start extends Command {

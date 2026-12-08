@@ -1,6 +1,6 @@
 import {Command, flags as flagTypes} from '@heroku-cli/command'
 import {spawnSync} from 'child_process'
-import {cli} from 'cli-ux'
+import {ux as cli} from '@oclif/core'
 import * as crypto from 'crypto'
 import {ExperimentEntry, findExperimentByBranch} from '../../types/experiment'
 import {readExperimentsConfig, writeExperimentsConfig} from '../../utils/experiments-config'

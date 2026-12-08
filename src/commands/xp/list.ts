@@ -1,5 +1,5 @@
 import {Command, flags} from '@heroku-cli/command'
-import {cli} from 'cli-ux'
+import {ux as cli} from '@oclif/core'
 import {readExperimentsConfig} from '../../utils/experiments-config'
 import {formatRoute} from '../../utils/routing'
 

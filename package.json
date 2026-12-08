@@ -35,11 +35,9 @@
     "test": "mocha --forbid-only \"test/**/*.test.ts\""
   },
   "dependencies": {
-    "@heroku-cli/command": "^10.0.0",
-    "@oclif/core": "^3.0.0",
+    "@heroku-cli/command": "^11.6.0",
+    "@oclif/core": "^3.27.0",
     "@oclif/plugin-help": "^6.0.0",
-    "@oclif/plugin-plugins": "^4.0.0",
-    "cli-ux": "^6.0.9",
     "tslib": "^2.6.0"
   },
   "devDependencies": {
@@ -68,8 +66,7 @@
     "dirname": "heroku",
     "commands": "./lib/commands",
     "plugins": [
-      "@oclif/plugin-help",
-      "@oclif/plugin-plugins"
+      "@oclif/plugin-help"
     ],
     "topics": {
       "xp": {
@@ -78,5 +75,10 @@
     },
     "topicSeparator": ":",
     "repositoryPrefix": "<%- repo %>/blob/main/<%- commandPath %>"
+  },
+  "overrides": {
+    "@heroku-cli/color": {
+      "supports-color": "^8.1.1"
+    }
   }
 }
