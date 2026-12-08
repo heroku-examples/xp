@@ -38,7 +38,6 @@
     "@heroku-cli/command": "^10.0.0",
     "@oclif/core": "^3.0.0",
     "@oclif/plugin-help": "^6.0.0",
-    "@oclif/plugin-plugins": "^4.0.0",
     "cli-ux": "^6.0.9",
     "tslib": "^2.6.0"
   },
@@ -68,8 +67,7 @@
     "dirname": "heroku",
     "commands": "./lib/commands",
     "plugins": [
-      "@oclif/plugin-help",
-      "@oclif/plugin-plugins"
+      "@oclif/plugin-help"
     ],
     "topics": {
       "xp": {
