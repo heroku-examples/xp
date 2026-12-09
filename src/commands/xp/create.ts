@@ -173,7 +173,7 @@ export default class Create extends Command {
         branch: newExperiment.branch,
         route: formatRoute(newExperiment),
       }], {
-        active: {header: 'Active', minWidth: 15},
+        active: {header: 'Traffic', minWidth: 15},
         branch: {header: 'Branch', minWidth: 15},
         route: {header: 'Route', minWidth: 20},
       })
@@ -237,7 +237,7 @@ export default class Create extends Command {
       this.log(`No review app found for branch ${branch}.`)
       const pipelineName = await getPipelineName(this.heroku, pipelineId)
       const command = ['reviewapps:create', '--pipeline', pipelineName, '--branch', branch, '--wait']
-      const confirmed = autoCreate || await cli.confirm(`Run \`heroku ${command.join(' ')}\`? (y/n)`)
+      const confirmed = autoCreate || await cli.confirm('Run `heroku reviewapps:create` (y/n)')
       if (!confirmed) {
         throw new Error(`No review app for branch ${branch}`)
       }

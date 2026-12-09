@@ -104,7 +104,7 @@ export default class Update extends Command {
 
       cli.table(tableData, {
         active: {
-          header: 'Active',
+          header: 'Traffic',
           minWidth: 8,
         },
         branch: {
