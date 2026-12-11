@@ -35,11 +35,12 @@ export async function readExperimentsConfig(
   }
 }
 
-/** Validates the config and writes it to HEROKU_XP. */
+/** Validates the config and writes it to HEROKU_XP, along with any extra config vars, in one update. */
 export async function writeExperimentsConfig(
   heroku: APIClient,
   appName: string,
   config: ExperimentsConfig,
+  extraConfigVars: Record<string, string> = {},
 ): Promise<void> {
   try {
     validateWeights(config)
@@ -53,7 +54,7 @@ export async function writeExperimentsConfig(
       )
     }
 
-    await heroku.patch(`/apps/${appName}/config-vars`, {body: {HEROKU_XP: configJson}})
+    await heroku.patch(`/apps/${appName}/config-vars`, {body: {...extraConfigVars, HEROKU_XP: configJson}})
   } catch (error: any) {
     throw new Error(`Failed to update experiment configuration: ${sanitizeErrorMessage(error)}`)
   }
