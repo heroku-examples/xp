@@ -8,8 +8,6 @@ import {getApp, sanitizeErrorMessage} from '../../utils/heroku-api'
 import {buildRule, formatRoute, randomRouteID, validateRoutingFlags} from '../../utils/routing'
 import {runTunnel, TUNNEL_TARGET_URL} from '../../utils/tunnel'
 
-const TUNNEL_SECRET_VAR = 'DYNO_PROXY_TUNNEL_SECRET'
-
 export default class Local extends Command {
   static description = 'Route matching staging traffic to an app running on this machine'
 
@@ -78,8 +76,8 @@ export default class Local extends Command {
 
       cli.action.start('Registering local experiment')
       const app = await getApp(this.heroku, parentApp)
-      const {body: configVars} = await this.heroku.get<Record<string, string>>(`/apps/${parentApp}/config-vars`)
-      const secret = configVars[TUNNEL_SECRET_VAR] || crypto.randomBytes(24).toString('hex')
+      // A new secret each run; the proxy only has it while this experiment is active.
+      const secret = crypto.randomBytes(24).toString('hex')
 
       const experimentsConfig = await readExperimentsConfig(this.heroku, parentApp)
       const existing = findExperimentByBranch(experimentsConfig, branch)
@@ -88,6 +86,7 @@ export default class Local extends Command {
         routeID: existing?.routeID ?? randomRouteID(),
         branch,
         url: TUNNEL_TARGET_URL,
+        tunnel_secret: secret,
         rules: [buildRule(routing)],
       }
       if (existing) {
@@ -96,8 +95,7 @@ export default class Local extends Command {
         experimentsConfig.experiments.push(entry)
       }
 
-      // One update, so the app restarts once, with the route and the secret.
-      await writeExperimentsConfig(this.heroku, parentApp, experimentsConfig, configVars[TUNNEL_SECRET_VAR] ? {} : {[TUNNEL_SECRET_VAR]: secret})
+      await writeExperimentsConfig(this.heroku, parentApp, experimentsConfig)
       registered = true
       cli.action.stop('')
 

@@ -69,7 +69,7 @@ heroku xp:local --app my-app-staging --port 3000 --header x-xp=me --traffic live
 curl -H "x-xp: me" https://my-app-staging.herokuapp.com
 ```
 
-It takes the same routing flags as `xp:create` (with none, it proposes the same defaults and asks you to confirm: 10% of `GET` requests in mirror mode). The first run sets `DYNO_PROXY_TUNNEL_SECRET` on the staging app, and each run restarts it once to apply the route, and again on Ctrl+C, which stops routing to your machine. Requests reach your machine through a long-polling tunnel on the staging app, so it needs a dyno-proxy with tunnel support, and it supports a single web dyno, buffered bodies up to 10 MB, and no websockets.
+It takes the same routing flags as `xp:create` (with none, it proposes the same defaults and asks you to confirm: 10% of `GET` requests in mirror mode). Each run generates a tunnel secret, stored in the experiment in `HEROKU_XP`, and restarts the staging app once to apply the route, and again on Ctrl+C, which stops routing to your machine. Requests reach your machine through a long-polling tunnel on the staging app, so it needs a dyno-proxy with tunnel support, and it supports a single web dyno, buffered bodies up to 10 MB, and no websockets.
 
 ### Compare Branches
 

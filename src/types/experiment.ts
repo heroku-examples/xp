@@ -14,6 +14,7 @@ export interface ExperimentEntry {
   url: string
   rules: ExperimentRule[]
   active?: boolean  // Whether experiment is currently active (default: true)
+  tunnel_secret?: string  // xp:local only: the proxy exports it as DYNO_PROXY_TUNNEL_SECRET while the experiment is active
 }
 
 export interface ExperimentsConfig {

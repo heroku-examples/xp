@@ -70,6 +70,9 @@ if command -v jq >/dev/null 2>&1; then
 	_xp_secret="\$(printf '%s' "\$HEROKU_XP" | jq -r '.metrics_secret // empty' 2>/dev/null)"
 	[ -z "\$_xp_user" ] || export DYNO_PROXY_ADMIN_USER="\$_xp_user"
 	[ -z "\$_xp_secret" ] || export DYNO_PROXY_ADMIN_PASSWORD="\$_xp_secret"
+	# xp:local's tunnel secret, only while its experiment is active.
+	_xp_tunnel="\$(printf '%s' "\$HEROKU_XP" | jq -r '[.experiments[]? | select(.active != false) | .tunnel_secret // empty] | first // empty' 2>/dev/null)"
+	[ -z "\$_xp_tunnel" ] || export DYNO_PROXY_TUNNEL_SECRET="\$_xp_tunnel"
 else
 	echo "jq is not available, DYNO_PROXY_ADMIN_USER and DYNO_PROXY_ADMIN_PASSWORD are not set." >&2
 fi
