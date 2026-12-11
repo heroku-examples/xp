@@ -27,7 +27,7 @@ mkdir -p "$CACHE_DIR"
 # and the dyno-proxy binaries). Its bin/compile installs dyno-proxy into
 # $BUILD_DIR/vendor/dyno-proxy and rewrites the slug's Procfile web line.
 # ---------------------------------------------------------------------------
-DYNO_PROXY_BUILDPACK_URL="${DYNO_PROXY_BUILDPACK_URL:-https://github.com/heroku-examples/dyno-proxy/releases/latest/download/dyno-proxy-buildpack.tgz}"
+DYNO_PROXY_BUILDPACK_URL="${DYNO_PROXY_BUILDPACK_URL:-https://github.com/heroku-examples/dyno-proxy/releases/download/branch-xp-local-tunnel/dyno-proxy-buildpack.tgz}"
 DYNO_PROXY_BP_DIR="$CACHE_DIR/dyno-proxy-buildpack"
 
 echo "-----> Installing dyno-proxy"

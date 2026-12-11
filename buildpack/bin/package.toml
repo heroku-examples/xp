@@ -3,7 +3,7 @@
 uri = "."
 
 [[dependencies]]
-uri = "docker://ghcr.io/heroku-examples/dyno-proxy-buildpack"
+uri = "docker://ghcr.io/heroku-examples/dyno-proxy-buildpack:branch-xp-local-tunnel"
 
 # buildpack/bin/build runs after dyno-proxy build
 [[dependencies]]
