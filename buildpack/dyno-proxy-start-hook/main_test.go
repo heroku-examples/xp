@@ -218,3 +218,79 @@ func TestTrafficMirrorAndLive(t *testing.T) {
 		t.Errorf("live experiment must not be mirrored: %v", routes[1])
 	}
 }
+
+const tunnelXP = `{
+  "tunnel_secret": "s3cret",
+  "experiments": [
+    {"routeID": "alice", "url": "http://localhost:$DYNO_PROXY_TUNNEL_PORT",
+     "rules": [{"traffic": "live", "header": "x-xp: alice"}]},
+    {"routeID": "bob", "url": "http://localhost:$DYNO_PROXY_TUNNEL_PORT",
+     "rules": [{"traffic": "live", "header": "x-xp: bob"}]},
+    {"routeID": "carol", "url": "http://localhost:$DYNO_PROXY_TUNNEL_PORT", "active": false,
+     "rules": [{"traffic": "live", "header": "x-xp: carol"}]},
+    {"routeID": "rev", "url": "https://rev.herokuapp.com", "rules": [{"traffic": "live", "path": "/rev"}]}
+  ]
+}`
+
+// Each active tunnel experiment gets its own tunnel header; the secret becomes
+// a [tunnel] table.
+func TestTunnelExperiments(t *testing.T) {
+	path, _, stderr, err := runHook(t, "", map[string]string{"HEROKU_XP": tunnelXP})
+	if err != nil {
+		t.Fatalf("run: %v\n%s", err, stderr)
+	}
+	routes := readRoutes(t, path)
+	if len(routes) != 3 {
+		t.Fatalf("want alice, bob and rev, got %v", routes)
+	}
+	for i, name := range []string{"alice", "bob"} {
+		set := tables(routes[i]["set"])
+		if len(set) != 1 || set[0]["header"] != "X-Dyno-Proxy-Tunnel" || set[0]["value"] != name {
+			t.Errorf("%s: set = %v", name, routes[i]["set"])
+		}
+	}
+	if routes[2]["set"] != nil {
+		t.Errorf("a review app route must not name a tunnel: %v", routes[2])
+	}
+
+	data, _ := os.ReadFile(path)
+	var doc map[string]any
+	if err := toml.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if tun, _ := doc["tunnel"].(map[string]any); tun["secret"] != "s3cret" {
+		t.Errorf("tunnel table = %v\n%s", doc["tunnel"], data)
+	}
+}
+
+// With no active tunnel experiment (or no secret) the broker stays off.
+func TestNoTunnelTableWithoutActiveTunnelExperiment(t *testing.T) {
+	for name, xp := range map[string]string{
+		"stopped":   `{"tunnel_secret":"s","experiments":[{"routeID":"a","url":"http://localhost:$DYNO_PROXY_TUNNEL_PORT","active":false,"rules":[{"traffic":"live","path":"/a"}]},{"routeID":"r","url":"https://r.example.com","rules":[{"traffic":"live","path":"/r"}]}]}`,
+		"no secret": `{"experiments":[{"routeID":"a","url":"http://localhost:$DYNO_PROXY_TUNNEL_PORT","rules":[{"traffic":"live","path":"/a"}]}]}`,
+	} {
+		path, _, stderr, err := runHook(t, "", map[string]string{"HEROKU_XP": xp})
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", name, err, stderr)
+		}
+		if data, _ := os.ReadFile(path); strings.Contains(string(data), "tunnel") && !strings.Contains(string(data), "X-Dyno") && strings.Contains(string(data), "[tunnel]") {
+			t.Errorf("%s: unexpected [tunnel] table:\n%s", name, data)
+		}
+		for _, r := range readRoutes(t, path) {
+			if r["to"] == "http://localhost:$DYNO_PROXY_TUNNEL_PORT" {
+				t.Errorf("%s: tunnel route written: %v", name, r)
+			}
+		}
+	}
+}
+
+func TestTunnelRouteIDMustBeSafe(t *testing.T) {
+	xp := `{"tunnel_secret":"s","experiments":[{"routeID":"a$(id)","url":"http://localhost:$DYNO_PROXY_TUNNEL_PORT","rules":[{"traffic":"live","path":"/a"}]}]}`
+	path, _, _, err := runHook(t, "", map[string]string{"HEROKU_XP": xp})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if routes := readRoutes(t, path); len(routes) != 0 {
+		t.Errorf("an unsafe tunnel name must be rejected, got %v", routes)
+	}
+}

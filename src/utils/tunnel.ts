@@ -28,6 +28,7 @@ interface TunnelResponse {
 export interface TunnelOptions {
   baseUrl: string // e.g. https://my-app-staging.herokuapp.com
   secret: string
+  tunnel: string // names this machine's tunnel (the experiment's routeID)
   port: number // local app port
   signal: AbortSignal
   onConnected: () => void
@@ -93,7 +94,7 @@ const sleep = (ms: number, signal: AbortSignal): Promise<void> => new Promise(re
  * restarting, the proxy doesn't have the tunnel yet) are retried.
  */
 export async function runTunnel(options: TunnelOptions): Promise<void> {
-  const {baseUrl, secret, port, signal} = options
+  const {baseUrl, secret, tunnel, port, signal} = options
   const auth = {authorization: `Bearer ${secret}`}
   let connected = false
   let lastWaiting = ''
@@ -124,7 +125,7 @@ export async function runTunnel(options: TunnelOptions): Promise<void> {
   const poller = async (): Promise<void> => {
     while (!signal.aborted) {
       try {
-        const res = await fetch(`${baseUrl}${TUNNEL_PATH}/poll`, {headers: auth, signal})
+        const res = await fetch(`${baseUrl}${TUNNEL_PATH}/poll?tunnel=${encodeURIComponent(tunnel)}`, {headers: auth, signal})
         if (res.status === 401) {
           throw new Error('The tunnel secret was rejected by the app')
         }

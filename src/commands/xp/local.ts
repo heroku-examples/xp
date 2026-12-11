@@ -41,7 +41,7 @@ export default class Local extends Command {
   async run() {
     const {flags} = await this.parse(Local)
     const parentApp = flags.app!
-    const branch = `local-${os.userInfo().username}`.replace(/[^a-zA-Z0-9-_.]/g, '-')
+    const branch = `local-${os.userInfo().username}-${os.hostname().split('.')[0]}`.replace(/[^a-zA-Z0-9-_.]/g, '-')
     const abort = new AbortController()
     let registered = false
 
@@ -76,8 +76,6 @@ export default class Local extends Command {
 
       cli.action.start('Registering local experiment')
       const app = await getApp(this.heroku, parentApp)
-      // A new secret each run; the proxy only has it while this experiment is active.
-      const secret = crypto.randomBytes(24).toString('hex')
 
       const experimentsConfig = await readExperimentsConfig(this.heroku, parentApp)
       const existing = findExperimentByBranch(experimentsConfig, branch)
@@ -86,7 +84,6 @@ export default class Local extends Command {
         routeID: existing?.routeID ?? randomRouteID(),
         branch,
         url: TUNNEL_TARGET_URL,
-        tunnel_secret: secret,
         rules: [buildRule(routing)],
       }
       if (existing) {
@@ -95,6 +92,9 @@ export default class Local extends Command {
         experimentsConfig.experiments.push(entry)
       }
 
+      // Shared by all local experiments (one per machine), generated once.
+      experimentsConfig.tunnel_secret ??= crypto.randomBytes(24).toString('hex')
+      const secret = experimentsConfig.tunnel_secret
       await writeExperimentsConfig(this.heroku, parentApp, experimentsConfig)
       registered = true
       cli.action.stop('')
@@ -111,6 +111,7 @@ export default class Local extends Command {
       await runTunnel({
         baseUrl: (app.web_url || `https://${parentApp}.herokuapp.com`).replace(/\/$/, ''),
         secret,
+        tunnel: entry.routeID,
         port: flags.port,
         signal: abort.signal,
         onConnected: () => this.log('Tunnel connected. Matching requests are now served from your machine.'),
