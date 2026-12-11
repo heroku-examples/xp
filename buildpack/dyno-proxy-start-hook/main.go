@@ -17,7 +17,13 @@
 //     experiments and rules with weight 0 are skipped. A rule's traffic is
 //     "mirror" (staging still responds; the route is mirrored) or "live" (the
 //     experiment responds) and is required.
-//  3. If HEROKU_XP is unset or empty, the managed block is dropped.
+//  3. An experiment whose url targets the local tunnel broker
+//     ($DYNO_PROXY_TUNNEL_PORT, see `heroku xp:local`) also gets a route header
+//     naming its tunnel (its routeID), so only its own machine serves it, and
+//     the managed block gets a [tunnel] table with HEROKU_XP's tunnel_secret,
+//     which turns the broker on. Without an active tunnel experiment there is
+//     no [tunnel] table, so the broker is off.
+//  4. If HEROKU_XP is unset or empty, the managed block is dropped.
 //
 // A broken HEROKU_XP does not fail the hook: the block is dropped, a warning is
 // printed, and the app keeps serving staging. The hook exits non-zero only when
@@ -79,7 +85,7 @@ func run(dir string, getenv func(string) string, stdout, stderr io.Writer) error
 		}
 	}
 
-	routes, err := routesFromXP(getenv("HEROKU_XP"))
+	routes, tunnel, err := routesFromXP(getenv("HEROKU_XP"))
 	if err != nil {
 		fmt.Fprintf(stderr, "dyno-proxy-start-hook: warning: ignoring HEROKU_XP: %v\n", err)
 		routes = nil
@@ -93,7 +99,7 @@ func run(dir string, getenv func(string) string, stdout, stderr io.Writer) error
 		return nil
 	}
 
-	block, err := renderBlock(routes)
+	block, err := renderBlock(routes, tunnel)
 	if err != nil {
 		return fmt.Errorf("rendering routes block: %w", err)
 	}
@@ -224,7 +230,32 @@ func tables(v any) []map[string]any {
 // ----- HEROKU_XP parsing -----
 
 type xpConfig struct {
-	Experiments []xpExperiment `json:"experiments"`
+	// TunnelSecret authenticates xp:local clients to the tunnel broker. It is
+	// shared by every tunnel experiment, like the metrics credentials.
+	TunnelSecret string         `json:"tunnel_secret"`
+	Experiments  []xpExperiment `json:"experiments"`
+}
+
+// tunnelTarget is what an experiment's url contains when it is served by the
+// local tunnel broker.
+const tunnelTarget = "$DYNO_PROXY_TUNNEL_PORT"
+
+// tunnelHeader names the tunnel a request is for (internal/tunnel.TunnelHeader
+// in dyno-proxy).
+const tunnelHeader = "X-Dyno-Proxy-Tunnel"
+
+// validTunnelName reports whether a routeID is safe to use as a tunnel name:
+// it becomes a header value that dyno-proxy may evaluate.
+func validTunnelName(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, c := range s {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
+			return false
+		}
+	}
+	return true
 }
 
 type xpExperiment struct {
@@ -272,7 +303,17 @@ func (m *kvMatch) UnmarshalJSON(data []byte) error {
 // Keys match dyno-proxy's route schema.
 
 type document struct {
-	Routes []route `toml:"routes"`
+	Routes []route      `toml:"routes"`
+	Tunnel *tunnelTable `toml:"tunnel,omitempty"`
+}
+
+type tunnelTable struct {
+	Secret string `toml:"secret"`
+}
+
+type setItem struct {
+	Header string `toml:"header"`
+	Value  string `toml:"value"`
 }
 
 type route struct {
@@ -286,18 +327,21 @@ type route struct {
 	Header     map[string]string `toml:"header,omitempty"`
 	Query      map[string]string `toml:"query,omitempty"`
 	Body       map[string]string `toml:"body,omitempty"`
+	Set        []setItem         `toml:"set,omitempty"`
 }
 
-// routesFromXP converts the HEROKU_XP JSON into routes. Empty input yields no
-// routes.
-func routesFromXP(raw string) ([]route, error) {
+// routesFromXP converts the HEROKU_XP JSON into routes, plus the [tunnel] table
+// when an active experiment is served by the tunnel broker. Empty input yields
+// nothing.
+func routesFromXP(raw string) ([]route, *tunnelTable, error) {
 	if strings.TrimSpace(raw) == "" {
-		return nil, nil
+		return nil, nil, nil
 	}
 	var cfg xpConfig
 	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
-		return nil, fmt.Errorf("invalid JSON: %w", err)
+		return nil, nil, fmt.Errorf("invalid JSON: %w", err)
 	}
+	var tunnel *tunnelTable
 
 	var routes []route
 	for _, exp := range cfg.Experiments {
@@ -305,14 +349,25 @@ func routesFromXP(raw string) ([]route, error) {
 			continue
 		}
 		if exp.URL == "" {
-			return nil, fmt.Errorf("experiment %q is missing url", exp.RouteID)
+			return nil, nil, fmt.Errorf("experiment %q is missing url", exp.RouteID)
+		}
+		var set []setItem
+		if strings.Contains(exp.URL, tunnelTarget) {
+			// Without a secret there is no broker to serve it.
+			if cfg.TunnelSecret == "" {
+				continue
+			}
+			if !validTunnelName(exp.RouteID) {
+				return nil, nil, fmt.Errorf("tunnel experiment has an invalid routeID %q", exp.RouteID)
+			}
+			set = []setItem{{Header: tunnelHeader, Value: exp.RouteID}}
 		}
 		for i, rule := range exp.Rules {
 			if rule.Weight != nil && *rule.Weight == 0 {
 				continue
 			}
 			if rule.Traffic != "mirror" && rule.Traffic != "live" {
-				return nil, fmt.Errorf("experiment %q rule %d has traffic %q (want \"mirror\" or \"live\")", exp.RouteID, i, rule.Traffic)
+				return nil, nil, fmt.Errorf("experiment %q rule %d has traffic %q (want \"mirror\" or \"live\")", exp.RouteID, i, rule.Traffic)
 			}
 			var methods []string
 			for _, m := range splitList(rule.Methods) {
@@ -329,10 +384,14 @@ func routesFromXP(raw string) ([]route, error) {
 				Header:     rule.Header,
 				Query:      rule.Query,
 				Body:       rule.Body,
+				Set:        set,
 			})
+			if set != nil {
+				tunnel = &tunnelTable{Secret: cfg.TunnelSecret}
+			}
 		}
 	}
-	return routes, nil
+	return routes, tunnel, nil
 }
 
 // splitList splits a comma-separated list, trimming items and dropping empty
@@ -349,9 +408,9 @@ func splitList(s string) []string {
 
 // renderBlock marshals the managed [[routes]] block, wrapped in its marker
 // lines.
-func renderBlock(routes []route) (string, error) {
+func renderBlock(routes []route, tunnel *tunnelTable) (string, error) {
 	var b strings.Builder
-	if err := toml.NewEncoder(&b).Encode(document{Routes: routes}); err != nil {
+	if err := toml.NewEncoder(&b).Encode(document{Routes: routes, Tunnel: tunnel}); err != nil {
 		return "", err
 	}
 	return beginMarker + "\n" + strings.TrimRight(b.String(), "\n") + "\n" + endMarker, nil

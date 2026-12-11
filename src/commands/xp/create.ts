@@ -14,7 +14,7 @@ import {
   sanitizeErrorMessage,
   waitForRelease,
 } from '../../utils/heroku-api'
-import {buildRule, formatRoute, validateRoutingFlags} from '../../utils/routing'
+import {buildRule, formatRoute, randomRouteID, validateRoutingFlags} from '../../utils/routing'
 
 // Bold yellow when the terminal supports color.
 const highlight = (text: string): string =>
@@ -23,12 +23,6 @@ const highlight = (text: string): string =>
 const XP_BUILDPACK_URL = 'https://github.com/heroku-examples/xp/releases/latest/download/xp-buildpack.tgz'
 
 const MAX_EXPERIMENTS = 50
-
-const ROUTE_ID_ALPHABET = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
-
-function randomRouteID(): string {
-  return Array.from({length: 10}, () => ROUTE_ID_ALPHABET[crypto.randomInt(ROUTE_ID_ALPHABET.length)]).join('')
-}
 
 export default class Create extends Command {
   static description = 'Route traffic to a branch\'s review app'
@@ -93,14 +87,14 @@ export default class Create extends Command {
       const experimentAppName = await this.resolveReviewApp(parentApp, parentAppData.id, branch, flags['create-reviewapp'])
       cli.action.stop('')
 
-      const hasRoutingConfig = weight !== undefined || flags.path || flags.query || flags.header || flags.methods || traffic !== undefined
+      const hasRoutingConfig = weight !== undefined || flags.path || flags.query || flags.header || flags.methods
 
       if (!hasRoutingConfig) {
         this.log('')
         this.log('Default experiment rules:')
         this.log('  methods: GET')
         this.log('  weight: 10')
-        this.log('  traffic: mirror')
+        this.log(`  traffic: ${traffic ?? 'mirror'}`)
         this.log('')
 
         const confirmed = await cli.confirm('Create experiment with these defaults? (y/n)')
@@ -117,7 +111,7 @@ export default class Create extends Command {
         }
 
         weight = 10
-        traffic = 'mirror'
+        traffic ??= 'mirror'
         methods = 'GET'
       }
 

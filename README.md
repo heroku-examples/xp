@@ -59,6 +59,18 @@ Mirrored requests go to both apps, but staging's response is the one returned, s
 heroku xp:update -a my-app-staging -b new-checkout --weight 25 --traffic live
 ```
 
+### Try Local Code on Staging (experimental)
+
+`xp:local` serves matching staging requests from an app running on your machine, with no review app and no deploy:
+
+```bash
+heroku xp:local --app my-app-staging --port 3000 --header x-xp=me --traffic live
+
+curl -H "x-xp: me" https://my-app-staging.herokuapp.com
+```
+
+It takes the same routing flags as `xp:create` (with none, it proposes the same defaults and asks you to confirm: 10% of `GET` requests in mirror mode). Each machine gets its own experiment (branch `local-<user>-<host>`) and tunnel, so several developers can run `xp:local` against one staging app at once. A shared tunnel secret is stored in `HEROKU_XP` (like the metrics credentials). Starting restarts the staging app once to apply the route, and so does Ctrl+C, which stops routing to your machine. Requests reach your machine through a long-polling tunnel on the staging app, so it needs a dyno-proxy with tunnel support, and it supports a single web dyno, buffered bodies up to 10 MB, and no websockets.
+
 ### Compare Branches
 
 ```bash

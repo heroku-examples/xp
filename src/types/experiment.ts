@@ -22,6 +22,9 @@ export interface ExperimentsConfig {
   // DYNO_PROXY_ADMIN_PASSWORD. Generated on first create and never overwritten.
   metrics_user?: string
   metrics_secret?: string
+  // Shared by every xp:local experiment; the start hook writes it to project.toml
+  // as [tunnel] secret, which turns on the proxy's tunnel broker.
+  tunnel_secret?: string
   experiments: ExperimentEntry[]
 }
 

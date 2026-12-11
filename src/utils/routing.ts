@@ -1,3 +1,4 @@
+import * as crypto from 'crypto'
 import {ExperimentEntry, ExperimentRule} from '../types/experiment'
 
 const HTTP_METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
@@ -93,4 +94,11 @@ export function formatRoute(exp: ExperimentEntry): string {
   if (rule.header) parts.push(`header:${keyValue(rule.header)}`)
 
   return parts.length > 0 ? parts.join(' ') : '-'
+}
+
+const ROUTE_ID_ALPHABET = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+
+/** A random ID for a new experiment's route. */
+export function randomRouteID(): string {
+  return Array.from({length: 10}, () => ROUTE_ID_ALPHABET[crypto.randomInt(ROUTE_ID_ALPHABET.length)]).join('')
 }
